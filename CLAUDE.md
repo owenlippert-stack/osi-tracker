@@ -12,7 +12,8 @@ V-Dem indicator has moved by `THRESHOLD` or more since the previous run. No buil
   `src/`, `public/` or `wrangler.toml` done.
 
 ## Rules
-- Pushing to `main` is meant to deploy (SETUP.md, Part 2). Work on a branch and open a pull request.
+- Pushing to `main` is meant to deploy (SETUP.md, Part 2). Work on a branch, run
+  `/code-review` on it, then open a pull request.
 - Never open `/run-alert` on the deployed Worker to test something. It can post to the
   real Slack channel and it replaces the saved baseline.
 - Stay on Cloudflare's free tier, with no paid services or LLM calls at runtime.

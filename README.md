@@ -8,6 +8,8 @@ Opposition International's **Opposition Strength Index (OSI)** tracker plus a fr
 - `src/worker.js` — the Worker: serves the site **and** runs the cron alert (KV snapshot diff → Slack line per ≥1.5 breach in a monitored country; silent otherwise).
 - `wrangler.toml` — config: cron schedule, threshold, site URL, KV binding.
 - `test/run_local.mjs` — local logic test (`node test/run_local.mjs`).
+- `.claude/skills/verify/` — end-to-end check of the real Worker against a fake Slack (`node .claude/skills/verify/e2e.mjs`).
+- `CLAUDE.md`, `docs/SECURITY.md` — working rules for Claude Code, and the threat model.
 
 ## Setup
 Full click-by-click in **[SETUP.md](./SETUP.md)**. Short version:

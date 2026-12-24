@@ -9,6 +9,6 @@
     "test:alert": "node test/run_local.mjs"
   },
   "devDependencies": {
-    "wrangler": "^3.90.0"
+    "wrangler": "^4.177.0"
   }
 }

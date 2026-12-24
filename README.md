@@ -8,6 +8,7 @@ Opposition International's **Opposition Strength Index (OSI)** tracker plus a fr
 - `src/worker.js` — the Worker: serves the site **and** runs the cron alert (KV snapshot diff → Slack line per ≥1.5 breach in a monitored country; silent otherwise).
 - `wrangler.toml` — config: cron schedule, threshold, site URL, KV binding.
 - `test/run_local.mjs` — local logic test (`node test/run_local.mjs`).
+- `test/alert.test.mjs` — failure-path tests against the real Worker, with Slack faked (`npm test`).
 
 ## Setup
 Full click-by-click in **[SETUP.md](./SETUP.md)**. Short version:

@@ -4,10 +4,6 @@
 // These drive the real Worker in src/worker.js through its fetch() and
 // scheduled() handlers. KV, assets and the network are in-memory fakes, and any
 // request to an unexpected URL throws, so nothing can reach Slack.
-//
-// Tests marked `todo` describe the behavior we want but the Worker does not
-// have yet. They run and report their failure without failing the suite. When
-// the Worker is fixed, remove the `todo` option.
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -133,12 +129,11 @@ for (const [was, now, expected] of [
   });
 }
 
-test("a shift of exactly 1.5 alerts despite floating-point rounding",
-  { todo: "2.3 - 0.8 is 1.4999999999999998, so the alert is missed" }, async () => {
-    const env = makeEnv({ data: csv(["KHM", "Cambodia", 2.3]), snapshot: cambodia(0.8) });
-    await runManual(env);
-    assert.equal(slackPosts.length, 1);
-  });
+test("a shift of exactly 1.5 alerts despite floating-point rounding", async () => {
+  const env = makeEnv({ data: csv(["KHM", "Cambodia", 2.3]), snapshot: cambodia(0.8) });
+  await runManual(env);
+  assert.equal(slackPosts.length, 1);
+});
 
 test("THRESHOLD is configurable and defaults to 1.5", async () => {
   const input = { data: csv(["KHM", "Cambodia", 2]), snapshot: cambodia(1) };
@@ -148,14 +143,13 @@ test("THRESHOLD is configurable and defaults to 1.5", async () => {
   assert.equal(slackPosts.length, 1);
 });
 
-test("an unreadable THRESHOLD does not switch alerts off",
-  { todo: "NaN threshold makes every comparison false" }, async () => {
-    const env = makeEnv({
-      data: csv(["KHM", "Cambodia", 4]), snapshot: cambodia(0), THRESHOLD: "high",
-    });
-    await runManual(env);
-    assert.equal(slackPosts.length, 1);
+test("an unreadable THRESHOLD does not switch alerts off", async () => {
+  const env = makeEnv({
+    data: csv(["KHM", "Cambodia", 4]), snapshot: cambodia(0), THRESHOLD: "high",
   });
+  await runManual(env);
+  assert.equal(slackPosts.length, 1);
+});
 
 // ---- Failed data fetches ----
 
@@ -174,14 +168,12 @@ async function assertSnapshotSurvives(env) {
   assert.equal(slackPosts.length, 0);
 }
 
-const WIPES = { todo: "bad data overwrites the snapshot, hiding the next breach" };
-
-test("an HTTP error from the data URL keeps the snapshot", WIPES, async () => {
+test("an HTTP error from the data URL keeps the snapshot", async () => {
   dataReply = () => new Response("Internal Server Error", { status: 500 });
   await assertSnapshotSurvives(makeEnv({ snapshot: cambodia(0.9), DATA_CSV_URL: DATA_URL }));
 });
 
-test("a missing bundled CSV keeps the snapshot", WIPES, async () => {
+test("a missing bundled CSV keeps the snapshot", async () => {
   await assertSnapshotSurvives(makeEnv({ data: "Not Found", status: 404, snapshot: cambodia(0.9) }));
 });
 
@@ -192,7 +184,7 @@ for (const [label, data] of [
   ["an HTML page", "<!doctype html>\n<html><body>Sign in</body></html>"],
   ["a header with no rows", "ISO3,Country,v2psoppaut"],
 ]) {
-  test(`${label} instead of CSV keeps the snapshot`, WIPES, async () => {
+  test(`${label} instead of CSV keeps the snapshot`, async () => {
     await assertSnapshotSurvives(makeEnv({ data, snapshot: cambodia(0.9) }));
   });
 }
@@ -240,24 +232,22 @@ for (const [label, reply] of [
   ["Slack rejects the message", () => new Response("no_service", { status: 404 })],
   ["Slack is unreachable", () => { throw new TypeError("network down"); }],
 ]) {
-  test(`when ${label}, the next run sends the breach again`,
-    { todo: "the baseline advances before Slack accepts, so the breach is lost" }, async () => {
-      const env = makeEnv({ data: csv(["KHM", "Cambodia", -0.7]), snapshot: cambodia(0.9) });
-      slackReply = reply;
-      await runManual(env).catch(() => {});
-      slackReply = () => new Response("ok");
-      await runManual(env);
-      assert.equal(slackPosts.length, 2);
-    });
+  test(`when ${label}, the next run sends the breach again`, async () => {
+    const env = makeEnv({ data: csv(["KHM", "Cambodia", -0.7]), snapshot: cambodia(0.9) });
+    slackReply = reply;
+    await runManual(env).catch(() => {});
+    slackReply = () => new Response("ok");
+    await runManual(env);
+    assert.equal(slackPosts.length, 2);
+  });
 }
 
-test("a message Slack rejected is not reported as posted",
-  { todo: "the Slack response status is never checked" }, async () => {
-    const env = makeEnv({ data: csv(["KHM", "Cambodia", -0.7]), snapshot: cambodia(0.9) });
-    slackReply = () => new Response("no_service", { status: 404 });
-    const outcome = await runManual(env).catch(err => String(err));
-    assert.doesNotMatch(outcome, /^Posted/);
-  });
+test("a message Slack rejected is not reported as posted", async () => {
+  const env = makeEnv({ data: csv(["KHM", "Cambodia", -0.7]), snapshot: cambodia(0.9) });
+  slackReply = () => new Response("no_service", { status: 404 });
+  const outcome = await runManual(env).catch(err => String(err));
+  assert.doesNotMatch(outcome, /^Posted/);
+});
 
 // ---- Schedule guard ----
 
@@ -275,12 +265,11 @@ for (const [label, time, expected] of [
   });
 }
 
-test("the cron schedule covers Monday to Friday",
-  { todo: "Cloudflare counts 1 as Sunday, so 1-5 runs Sunday to Thursday" }, () => {
-    const config = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-    const crons = JSON.parse(config.match(/^crons = (\[.*\])/m)[1]);
-    for (const cron of crons) assert.match(cron, / (2-6|mon-fri)$/i);
-  });
+test("the cron schedule covers Monday to Friday", () => {
+  const config = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const crons = JSON.parse(config.match(/^crons = (\[.*\])/m)[1]);
+  for (const cron of crons) assert.match(cron, / (2-6|mon-fri)$/i);
+});
 
 test("ordinary page requests are served from assets and never run the alert", async () => {
   const env = makeEnv({ data: "page", snapshot: cambodia(0.9) });

@@ -15,6 +15,7 @@
  *   var  SITE_BASE          e.g. "https://osi-tracker.<you>.workers.dev/index.html"
  *   var  DATA_CSV_URL       URL of your working CSV (raw). Defaults to the bundled one.
  *   secret SLACK_WEBHOOK_URL  Slack Incoming Webhook (wrangler secret put)
+ *   secret RUN_ALERT_KEY      Unlocks /run-alert?key=... The cron does not need it.
  *   KV binding SNAPSHOT      stores the prior-run values as JSON under key "latest"
  *   [assets] binding ASSETS  serves /public
  */
@@ -34,9 +35,16 @@ const EPSILON = 1e-9;
 export default {
   // ---- 1. Serve the static site ----
   async fetch(request, env) {
-    // Manual trigger for testing the alert: GET /run-alert?key=SECRET
+    // Manual trigger for testing the alert: GET /run-alert?key=RUN_ALERT_KEY
     const url = new URL(request.url);
     if (url.pathname === "/run-alert") {
+      // Locked until the secret is set, so a missing key never means open access.
+      if (!env.RUN_ALERT_KEY || url.searchParams.get("key") !== env.RUN_ALERT_KEY) {
+        return new Response(
+          "Not allowed. Open /run-alert?key=YOUR_KEY, using the RUN_ALERT_KEY secret from Cloudflare.",
+          { status: 403, headers: { "content-type": "text/plain" } },
+        );
+      }
       const out = await runAlert(env, /*manual*/ true);
       return new Response(out, { headers: { "content-type": "text/plain" } });
     }

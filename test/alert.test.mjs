@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import worker from "../src/worker.js";
 
 const WEBHOOK = "https://slack.invalid/webhook";
+const KEY = "testkey123";
 const DATA_URL = "https://data.invalid/vdem.csv";
 const NINE_AM_EDT = "2026-07-15T13:00:00Z";
 const NINE_AM_EST = "2026-01-14T14:00:00Z";
@@ -52,6 +53,7 @@ function makeEnv({ data = "", status = 200, snapshot, ...vars } = {}) {
     THRESHOLD: "1.5",
     SITE_BASE: "https://site.invalid/index.html",
     SLACK_WEBHOOK_URL: WEBHOOK,
+    RUN_ALERT_KEY: KEY,
     SNAPSHOT: {
       get: async key => store.get(key) ?? null,
       put: async (key, value) => { store.set(key, value); },
@@ -62,9 +64,11 @@ function makeEnv({ data = "", status = 200, snapshot, ...vars } = {}) {
   };
 }
 
+const requestAlert = (env, query) =>
+  worker.fetch(new Request(`https://site.invalid/run-alert${query}`), env);
+
 async function runManual(env) {
-  const res = await worker.fetch(new Request("https://site.invalid/run-alert"), env);
-  return res.text();
+  return (await requestAlert(env, `?key=${KEY}`)).text();
 }
 
 async function runCron(env, isoTime) {
@@ -269,6 +273,36 @@ test("the cron schedule covers Monday to Friday", () => {
   const config = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   const crons = JSON.parse(config.match(/^crons = (\[.*\])/m)[1]);
   for (const cron of crons) assert.match(cron, / (2-6|mon-fri)$/i);
+});
+
+// ---- Key check on /run-alert ----
+
+for (const [label, query, vars] of [
+  ["no key", "", {}],
+  ["an empty key", "?key=", {}],
+  ["a wrong key", "?key=nope", {}],
+  ["no key when none is configured", "", { RUN_ALERT_KEY: undefined }],
+  ["an empty key when the configured one is empty", "?key=", { RUN_ALERT_KEY: "" }],
+  ["the text 'undefined' when none is configured", "?key=undefined", { RUN_ALERT_KEY: undefined }],
+]) {
+  test(`/run-alert refuses ${label} and changes nothing`, async () => {
+    const env = makeEnv({
+      data: csv(["KHM", "Cambodia", -0.7]), snapshot: cambodia(0.9), ...vars,
+    });
+    const res = await requestAlert(env, query);
+    assert.equal(res.status, 403);
+    assert.ok(!(await res.text()).includes(KEY));
+    assert.deepEqual(env.saved(), cambodia(0.9));
+    assert.equal(slackPosts.length, 0);
+  });
+}
+
+test("the scheduled alert works when no key is configured", async () => {
+  const env = makeEnv({
+    data: csv(["KHM", "Cambodia", -0.7]), snapshot: cambodia(0.9), RUN_ALERT_KEY: undefined,
+  });
+  await runCron(env, NINE_AM_EDT);
+  assert.equal(slackPosts.length, 1);
 });
 
 test("ordinary page requests are served from assets and never run the alert", async () => {

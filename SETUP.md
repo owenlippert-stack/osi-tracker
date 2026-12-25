@@ -26,7 +26,7 @@ You will **not** touch a terminal, and you will **not** unzip anything.
 ## Part 1 — Create your free Cloudflare account
 
 1. In Safari, go to: **https://dash.cloudflare.com/sign-up**
-2. Enter your email (`owen.lippert@gmail.com`) and a password. Tap **Sign Up**.
+2. Enter your email and a password. Tap **Sign Up**.
 3. Cloudflare emails you a verification link. Open the email, tap the link.
 4. If it asks for a plan, choose **Free**. If it asks to add a website/domain,
    tap **skip / do this later** — you do NOT need a domain.
@@ -76,9 +76,10 @@ Open it in Safari to confirm your tracker loads. Try a deep link too, e.g.
 
 ---
 
-## Part 4 — Add your two settings in Cloudflare
+## Part 4 — Add your three settings in Cloudflare
 
-Now tell the Worker your Slack webhook and your real site URL.
+Now tell the Worker your Slack webhook, a private key for test runs and your
+real site URL.
 
 1. In the Cloudflare dashboard: **Workers & Pages** → tap **osi-tracker**.
 2. Tap **Settings** → **Variables and Secrets** (or **Variables**).
@@ -86,21 +87,30 @@ Now tell the Worker your Slack webhook and your real site URL.
    - Name: `SLACK_WEBHOOK_URL`
    - Value: paste the Slack webhook URL from Part 3
    - Tap **Encrypt** / **Save**.
-4. Add a **Variable** (plain text):
+4. Add another **Secret**:
+   - Name: `RUN_ALERT_KEY`
+   - Value: a long password you make up, using only letters and numbers.
+     Save it somewhere safe, because Cloudflare won't show it again.
+   - Tap **Encrypt** / **Save**.
+
+   This stops strangers from triggering your alert. The weekday alert works
+   without it, but the test page in Part 5 stays locked until it is set.
+5. Add a **Variable** (plain text):
    - Name: `SITE_BASE`
    - Value: your real URL + `/index.html`, e.g.
      `https://osi-tracker.<something>.workers.dev/index.html`
    - Tap **Save**.
-5. Tap **Deploy** to apply (if prompted).
+6. Tap **Deploy** to apply (if prompted).
 
 ---
 
 ## Part 5 — Test the alert now (don't wait for 9am)
 
-1. In Safari, open: `https://osi-tracker.<something>.workers.dev/run-alert`
+1. In Safari, open: `https://osi-tracker.<something>.workers.dev/run-alert?key=YOUR_KEY`
+   (use your `RUN_ALERT_KEY` from Part 4, and don't share this link).
    This runs the alert logic immediately, bypassing the 9am guard.
 2. The **first** run just stores today's numbers as the baseline — it stays
-   silent (correct behavior). Reload `/run-alert` once more.
+   silent (correct behavior). Reload the page once more.
 3. From then on, you'll get a Slack message **only** when a monitored country
    moves 1.5 or more versus the stored snapshot. No breach = no message.
 

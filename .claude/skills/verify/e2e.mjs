@@ -31,6 +31,8 @@ const probe = createServer();
 const port = await listen(probe);
 await new Promise((r) => probe.close(r));
 const base = `http://127.0.0.1:${port}`;
+const key = "e2e-test-key";
+const runAlert = `/run-alert?key=${key}`;
 
 const dir = mkdtempSync(join(tmpdir(), "osi-verify-"));
 for (const p of ["src", "public", "wrangler.toml"]) cpSync(join(root, p), join(dir, p), { recursive: true });
@@ -41,6 +43,7 @@ let log = "";
 const dev = spawn(process.execPath, [
   wrangler, "dev", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", "0",
   "--test-scheduled", "--var", `SLACK_WEBHOOK_URL:http://127.0.0.1:${slackPort}/`,
+  "--var", `RUN_ALERT_KEY:${key}`,
 ], {
   cwd: dir,
   detached: true, // own process group, so workerd is stopped too
@@ -77,18 +80,20 @@ try {
   const { countries } = JSON.parse(await text("/osi_selfscan.json"));
   check("tracker data has 179 countries", Object.keys(countries).length === 179, String(Object.keys(countries).length));
 
-  let out = await text("/run-alert");
+  const refused = await fetch(`${base}/run-alert`);
+  check("the alert cannot be triggered without the key", refused.status === 403, `HTTP ${refused.status}`);
+  let out = await text(runAlert);
   check("first run stores a baseline and stays silent", out.startsWith("First run") && slack.length === 0, out);
-  out = await text("/run-alert");
+  out = await text(runAlert);
   check("unchanged data stays silent", out.startsWith("No breaches") && slack.length === 0, out);
 
   // Move Cambodia (monitored) by -1.6 in its first indicator column.
   const breachCsv = originalCsv.replace(/^(KHM,[^,]*,)([^,]*)/m, (_, head, v) => head + (Number(v) - 1.6).toFixed(1));
   await useCsv(breachCsv);
-  out = await text("/run-alert");
+  out = await text(runAlert);
   check("a 1.6 drop posts exactly one Slack message", slack.length === 1, `${slack.length} messages; ${out}`);
   check("the message names Cambodia and deep-links to it", /▼ \*Cambodia\*.*[?&]c=KHM\|/.test(slack[0] ?? ""), slack[0]);
-  out = await text("/run-alert");
+  out = await text(runAlert);
   check("the same breach is not repeated", slack.length === 1, out);
 
   // The cron handler must only act during the 9am hour in Toronto.

@@ -6,7 +6,8 @@ V-Dem indicator has moved by `THRESHOLD` or more since the previous run. No buil
 
 ## Commands
 - `npm run dev`: run locally.
-- `npm run test:alert`: quick logic test. It tests its own copy of the alert
+- `npm test`: alert tests against the real `src/worker.js`, including failure paths.
+- `npm run test:alert`: older logic test. It tests its own copy of the alert
   functions, so a pass says nothing about edits to `src/worker.js`.
 - `/verify`: runs the real Worker end to end. Do this before calling a change to
   `src/`, `public/` or `wrangler.toml` done.
@@ -26,8 +27,8 @@ V-Dem indicator has moved by `THRESHOLD` or more since the previous run. No buil
 - `public/vdem_current.csv` feeds only the alert. The site reads `public/osi_selfscan.json`.
 - Cloudflare cron counts 1 as Sunday, unlike standard cron. Use day names (`MON-FRI`).
 - Two cron times cover daylight saving. `isNineAmToronto()` drops the extra tick.
-- `[vars]` in `wrangler.toml` overwrite variables set in the Cloudflare dashboard on
-  every deploy. Secrets are not affected.
+- `SITE_BASE` is set in the Cloudflare dashboard, not in `wrangler.toml`. `keep_vars`
+  stops deploys from deleting it, but anything listed under `[vars]` still wins.
 - The KV binding has no `id` on purpose; Cloudflare creates it on deploy. This needs Wrangler 4.
 
 Read `docs/SECURITY.md` before touching `/run-alert`, secrets, or where data is loaded from.

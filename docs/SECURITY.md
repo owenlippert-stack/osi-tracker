@@ -22,16 +22,14 @@ There are no user accounts and no personal data is collected.
 - `SLACK_WEBHOOK_URL` lives only in Cloudflare secrets, or in the git-ignored
   `.dev.vars` locally. Never commit, log or return it in a response.
 - Any new route that sends a message or writes to KV must check a secret first.
+- Replace the saved baseline only after the data has been checked and Slack has
+  accepted the message. Otherwise a failure silently loses an alert.
 - Treat the CSV as untrusted input if it ever comes from an outside URL.
 
 ## Known gaps
 - **`/run-alert` has no key check**, although a comment in the code mentions one. Any
   visitor can run the alert early and replace the baseline. They cannot choose the
   message text or read the webhook.
-- **The baseline is replaced before Slack accepts the message**, and the response is
-  not checked. If Slack is down, that alert is lost.
-- **A failed data download is saved as an empty baseline**, so a change that lands
-  around then is never reported.
 
 Remove an entry here in the same pull request that fixes it.
 

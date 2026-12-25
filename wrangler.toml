@@ -2,6 +2,8 @@
 name = "osi-tracker"
 main = "src/worker.js"
 compatibility_date = "2025-06-01"
+# Keep variables set in the Cloudflare dashboard (SITE_BASE) when deploying.
+keep_vars = true
 
 # --- Static site (index.html, osi_selfscan.json, vdem_current.csv) ---
 # The Worker serves these; the tracker is public at the Worker URL.
@@ -18,8 +20,8 @@ crons = ["0 13 * * mon-fri", "0 14 * * mon-fri"]
 # --- Non-secret config ---
 [vars]
 THRESHOLD = "1.5"
-# After first deploy, set this to your real Worker URL + /index.html:
-SITE_BASE = "https://osi-tracker.REPLACE-ME.workers.dev/index.html"
+# SITE_BASE is set in the Cloudflare dashboard (SETUP.md, Part 4). Do not add it here:
+# a value here would replace the dashboard one on every deploy.
 # Leave DATA_CSV_URL unset to use the bundled ./public/vdem_current.csv.
 # Or point it at an external raw CSV you maintain elsewhere.
 # DATA_CSV_URL = "https://.../vdem_current.csv"

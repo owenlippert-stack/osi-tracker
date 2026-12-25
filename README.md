@@ -19,7 +19,7 @@ npx wrangler kv namespace create SNAPSHOT   # paste id into wrangler.toml
 npx wrangler secret put SLACK_WEBHOOK_URL   # your Slack Incoming Webhook
 npx wrangler deploy
 ```
-Then set `SITE_BASE` in `wrangler.toml` to your live Worker URL and redeploy. Test via `https://<your-worker>.workers.dev/run-alert`.
+Then set the `SITE_BASE` variable in the Cloudflare dashboard to your live Worker URL + `/index.html` (SETUP.md, Part 4). Test via `https://<your-worker>.workers.dev/run-alert`.
 
 ## Cost
 Cloudflare free tier (Workers + Cron Triggers + KV + assets) — $0 at this volume. Nothing chargeable, nothing on Perplexity.

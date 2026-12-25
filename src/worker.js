@@ -27,6 +27,10 @@ const WATCH_INDICATORS = [
   "v2elfrfair","v2elintim","v2elirreg","v2elembaut","v2elembcap",
 ];
 
+const DEFAULT_THRESHOLD = 1.5;
+// Absorbs floating-point error, e.g. 2.3 - 0.8 === 1.4999999999999998.
+const EPSILON = 1e-9;
+
 export default {
   // ---- 1. Serve the static site ----
   async fetch(request, env) {
@@ -47,7 +51,8 @@ export default {
 };
 
 async function runAlert(env, manual) {
-  const threshold = parseFloat(env.THRESHOLD || "1.5");
+  const configured = parseFloat(env.THRESHOLD);
+  const threshold = Number.isFinite(configured) ? configured : DEFAULT_THRESHOLD;
   const siteBase = env.SITE_BASE || "https://REPLACE-ME.workers.dev/index.html";
 
   // The Cron fires at both 13:00 and 14:00 UTC to cover EDT/EST; only proceed at
@@ -57,18 +62,16 @@ async function runAlert(env, manual) {
   }
 
   // Fetch current working CSV (bundled asset by default, or an external URL).
-  const csvUrl = env.DATA_CSV_URL ||
-    new URL("/vdem_current.csv", "https://placeholder/").toString();
-  let csvText;
-  if (env.DATA_CSV_URL) {
-    csvText = await (await fetch(env.DATA_CSV_URL)).text();
-  } else {
-    // bundled asset
-    const res = await env.ASSETS.fetch(new Request("https://assets/vdem_current.csv"));
-    csvText = await res.text();
-  }
+  const res = env.DATA_CSV_URL
+    ? await fetch(env.DATA_CSV_URL)
+    : await env.ASSETS.fetch(new Request("https://assets/vdem_current.csv"));
+  if (!res.ok) throw new Error(`V-DEM data fetch failed: HTTP ${res.status}`);
 
-  const { current, names } = parseCsv(csvText);
+  const { current, names } = parseCsv(await res.text());
+  // Stop before touching the snapshot, or bad data would hide the next breach.
+  if (!Object.values(current).some(vals => Object.keys(vals).length > 0)) {
+    throw new Error("V-DEM data has no usable values; snapshot left unchanged.");
+  }
 
   // Load prior snapshot from KV.
   const priorRaw = await env.SNAPSHOT.get("latest");
@@ -81,9 +84,10 @@ async function runAlert(env, manual) {
   }
 
   const breaches = findBreaches(current, prior, names, threshold);
-  await env.SNAPSHOT.put("latest", JSON.stringify(current)); // advance baseline
+  const advanceBaseline = () => env.SNAPSHOT.put("latest", JSON.stringify(current));
 
   if (breaches.length === 0) {
+    await advanceBaseline();
     return `No breaches >= ${threshold} on monitored countries. No ping.`;
   }
 
@@ -93,13 +97,17 @@ async function runAlert(env, manual) {
   const text = `${header}\n${body}${footer}`;
 
   if (env.SLACK_WEBHOOK_URL) {
-    await fetch(env.SLACK_WEBHOOK_URL, {
+    const slackRes = await fetch(env.SLACK_WEBHOOK_URL, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text }),
     });
+    // Keep the old baseline on failure so the next run sends the breach again.
+    if (!slackRes.ok) throw new Error(`Slack post failed: HTTP ${slackRes.status}`);
+    await advanceBaseline();
     return `Posted ${breaches.length} breach line(s) to Slack.`;
   }
+  await advanceBaseline();
   return "[dry-run] SLACK_WEBHOOK_URL not set. Would have posted:\n" + text;
 }
 
@@ -137,7 +145,7 @@ function findBreaches(current, prior, names, threshold) {
       const was = prev[code];
       if (was === undefined || was === null) continue;
       const delta = now - was;
-      if (Math.abs(delta) >= threshold) {
+      if (Math.abs(delta) >= threshold - EPSILON) {
         out.push({ iso, country: names[iso] || iso, indicator: code, was, now, delta });
       }
     }

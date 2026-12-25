@@ -10,9 +10,10 @@ assets = { directory = "./public", binding = "ASSETS" }
 # --- Weekday alert schedule (UTC; Cloudflare cron is UTC-only) ---
 # 13:00 UTC = 9am Toronto (EDT); 14:00 UTC = 9am Toronto (EST).
 # The Worker's isNineAmToronto() guard makes the off-hour tick a no-op,
-# so the alert always lands at 9am Toronto year-round. Weekdays only.
+# so the alert always lands at 9am Toronto year-round. Weekdays only,
+# by name because Cloudflare counts 1 as Sunday.
 [triggers]
-crons = ["0 13 * * 1-5", "0 14 * * 1-5"]
+crons = ["0 13 * * mon-fri", "0 14 * * mon-fri"]
 
 # --- Non-secret config ---
 [vars]
